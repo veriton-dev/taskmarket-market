@@ -12,6 +12,7 @@ async function getJSON(path, tries = 4) {
   let last;
   for (let i = 0; i < tries; i++) {
     try {
+      const t0 = performance.now();
       const r = await fetch(API + path, {
         headers: { accept: 'application/json', 'user-agent': 'taskmarket-market-visualizer/1.0' },
       });
@@ -23,6 +24,7 @@ async function getJSON(path, tries = 4) {
         continue;
       }
 
+      if (process.env.TM_DEBUG) console.error('OK', String(Math.round(performance.now() - t0)).padStart(5), 'ms', path.slice(0, 74));
       if (!r.ok) throw new Error(`${path} -> HTTP ${r.status}`);
       return await r.json();
     } catch (e) {
