@@ -201,8 +201,14 @@ def main() -> None:
     put(d, (right_col, ry + 28), "came from one poster.", mono, MUTED)
     ry += 84
     d.line([right_col, ry - 20, W - pad - inner, ry - 20], fill=LINE)
-    put(d, (right_col, ry), f"On Base, {sub_b['zero']} of {sub_b['n']} tasks", mono, PAPER)
-    put(d, (right_col, ry + 28), f"drew no entries. Median {sub_b['median']}.", mono, MUTED)
+    if sub_b:
+        put(d, (right_col, ry), f"On Base, {sub_b['zero']} of {sub_b['n']} tasks", mono, PAPER)
+        put(d, (right_col, ry + 28), f"drew no entries. Median {sub_b['median']}.", mono, MUTED)
+    else:
+        # Derived-from-the-list numbers are withheld when the crawl was throttled.
+        paid_ratio = round(ratio * 100)
+        put(d, (right_col, ry), f"{paid_ratio}% of the money", mono, PAPER)
+        put(d, (right_col, ry + 28), "posted came back out.", mono, MUTED)
 
     # legend
     leg_y = card_bot + 14

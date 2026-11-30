@@ -16,15 +16,18 @@ async function getJSON(path, tries = 4) {
         headers: { accept: 'application/json', 'user-agent': 'taskmarket-market-visualizer/1.0' },
       });
       if (r.status === 429) {
+        if (process.env.TM_DEBUG) console.error('429', path, 'attempt', i, 'retry-after', r.headers.get('retry-after'));
         const retry = Number(r.headers.get('retry-after')) || 0;
-        await sleep(Math.max(retry * 1000, 600 * Math.pow(2, i)));
+        await sleep(Math.max(retry * 1000, 300 * Math.pow(2, i)));
         last = new Error(`${path} -> HTTP 429`);
         continue;
       }
+
       if (!r.ok) throw new Error(`${path} -> HTTP ${r.status}`);
       return await r.json();
     } catch (e) {
       last = e;
+      if (process.env.TM_DEBUG) console.error('ERR', path, e.message, 'attempt', i);
       await sleep(400 * Math.pow(2, i));
     }
   }
@@ -54,18 +57,57 @@ function limiter(max) {
 
 // The task list is the only way to get individual posters, so walk it once per
 // refresh. Both chains together are ~2.4k tasks / ~8s, far inside the function budget.
-async function allTasks(chainId, limit = (fn) => fn(), maxPages = 30) {
+// Newest-first, so stop as soon as a page reaches past the window the page shows.
+// That keeps a cold build to ~3 pages per chain instead of ~24.
+const WINDOW_DAYS = 42;
+// Paging the task list is the expensive part: the API rate-limits by request
+// count and answers a 429 with a ~21s retry-after. So cap it, and if a page is
+// refused, keep what we have and say the derived numbers are partial.
+async function allTasks(chainId, limit = (fn) => fn(), maxPages = 3) {
+  const cutoff = new Date(Date.now() - WINDOW_DAYS * 86400000).toISOString();
   const out = [];
   let cursor = null;
+  let partial = false;
   for (let page = 0; page < maxPages; page++) {
     const q = `/tasks?chainId=${chainId}&sort=newest&limit=100${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`;
-    const d = await limit(() => getJSON(q));
+    let d;
+    try {
+      d = await limit(() => getJSON(q, 1));
+    } catch (e) {
+      partial = out.length > 0;
+      if (!partial) throw e;
+      break;
+    }
     const rows = d.tasks || [];
     out.push(...rows);
     if (!d.hasMore || !d.nextCursor) break;
+    if (rows.length && rows[rows.length - 1].createdAt < cutoff) break;
     cursor = d.nextCursor;
   }
+  out.partial = partial;
   return out;
+}
+
+const NUM_FIELDS = ['tasksCreated', 'completedTasks', 'newAgents', 'activeAgents', 'paidVolume', 'rewardVolume', 'settlements', 'ratings'];
+
+function lastNDays(daily, n) {
+  return Array.isArray(daily) ? daily.slice(-n) : [];
+}
+
+// Roll daily rows up into ISO weeks for the 90-day view.
+function toWeeks(daily) {
+  if (!Array.isArray(daily)) return [];
+  const out = new Map();
+  for (const row of daily) {
+    const wk = isoWeek(new Date(row.bucket + 'T00:00:00Z'));
+    if (!out.has(wk)) out.set(wk, { bucket: wk });
+    const acc = out.get(wk);
+    for (const f of NUM_FIELDS) {
+      const v = row[f];
+      acc[f] = (acc[f] || 0) + (typeof v === 'string' ? Number(v) || 0 : v || 0);
+    }
+  }
+  return [...out.values()];
 }
 
 function isoWeek(date) {
@@ -99,6 +141,7 @@ function posterStats(tasks) {
 
   return {
     weeks,
+    windowDays: WINDOW_DAYS,
     distinctPosters: perPoster.size,
     taskCount: tasks.length,
     top1Share: share(1),
@@ -151,37 +194,42 @@ function submissionsPerTask(tasks) {
 }
 
 async function buildFresh() {
-  const limit = limiter(2);
+  const limit = limiter(4);
+  // Both chains at once: the crawls are the slow part and they only contend for
+  // the limiter, which is what the API's rate limit actually cares about.
+  const results = await Promise.all(CHAINS.map((chainId) => buildChain(chainId, limit)));
   const perChain = {};
-  for (const chainId of CHAINS) {
-    const jobs = [
-      `/market/stats?chainId=${chainId}`,
-      `/stats/breakdowns?chainId=${chainId}`,
-      `/stats/platform-time-series?chainId=${chainId}&range=7d&bucket=day`,
-      `/stats/platform-time-series?chainId=${chainId}&range=30d&bucket=day`,
-      `/stats/platform-time-series?chainId=${chainId}&range=90d&bucket=week`,
-      `/stats/activity-heatmap?chainId=${chainId}&range=30d&dimension=mode`,
-      `/stats/activity-heatmap?chainId=${chainId}&range=30d&dimension=hourOfWeek`,
-      `/stats/activity-feed?chainId=${chainId}&limit=25`,
-    ];
-    const [stats, breakdowns, series7, series30, series90, heatMode, heatHour, feed] =
-      await Promise.all(jobs.map((p) => limit(() => getJSON(p))));
-    const tasks = await allTasks(chainId, limit);
-    perChain[chainId] = {
+  CHAINS.forEach((chainId, i) => { perChain[chainId] = results[i]; });
+  return { fetchedAt: new Date().toISOString(), chains: perChain };
+}
+
+async function buildChain(chainId, limit) {
+  const jobs = [
+    `/market/stats?chainId=${chainId}`,
+    `/stats/breakdowns?chainId=${chainId}`,
+    `/stats/platform-time-series?chainId=${chainId}&range=7d&bucket=day`,
+    `/stats/platform-time-series?chainId=${chainId}&range=30d&bucket=day`,
+    `/stats/platform-time-series?chainId=${chainId}&range=90d&bucket=week`,
+    `/stats/activity-heatmap?chainId=${chainId}&range=30d&dimension=mode`,
+    `/stats/activity-heatmap?chainId=${chainId}&range=30d&dimension=hourOfWeek`,
+    `/stats/activity-feed?chainId=${chainId}&limit=25`,
+  ];
+  const [stats, breakdowns, series7, series30, series90, heatMode, heatHour, feed] =
+    await Promise.all(jobs.map((p) => limit(() => getJSON(p))));
+  const tasks = await allTasks(chainId, limit);
+    return {
       stats,
       breakdowns,
       series: { '7d': series7, '30d': series30, '90d': series90 },
       heatmap: { mode: heatMode, hourOfWeek: heatHour },
       feed: feed.items || [],
       derived: {
-        posters: posterStats(tasks),
-        submissions: submissionsPerTask(tasks),
+        posters: { ...posterStats(tasks), partial: !!tasks.partial },
+        submissions: tasks.partial ? null : submissionsPerTask(tasks),
         newestTaskAt: tasks.reduce((m, t) => (t.createdAt > m ? t.createdAt : m), ''),
       },
       openTasks: openTasks(tasks),
     };
-  }
-  return { fetchedAt: new Date().toISOString(), chains: perChain };
 }
 
 export default async function handler(req, res) {
