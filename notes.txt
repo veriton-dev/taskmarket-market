@@ -1,0 +1,57 @@
+Taskmarket live market visualizer — entry notes
+
+LIVE URL
+  https://taskmarket-market.vercel.app
+
+REPO
+  https://github.com/veriton-dev/taskmarket-market  (MIT)
+
+STACK
+  Static HTML/CSS/JS, no framework, no build step. One serverless function
+  (api/data.js, Node 24 on Vercel) fetches and shapes every number.
+  Fonts self-hosted (Instrument Serif, Inter Tight, Departure Mono; OFL),
+  subset to Latin: ~75 KB total. No runtime dependencies.
+
+ENDPOINTS USED (base https://api.taskmarket.dev, chains 4217 Tempo and 8453 Base)
+  /api/market/stats?chainId=…
+  /api/stats/breakdowns?chainId=…
+  /api/stats/platform-time-series?chainId=…&range=7d|30d|90d&bucket=day|week
+  /api/stats/activity-heatmap?chainId=…&range=30d&dimension=mode|hourOfWeek
+  /api/stats/activity-feed?chainId=…&limit=25
+  /api/tasks?chainId=…&sort=newest&limit=100  (paged to the end, for the open
+  list, distinct posters per ISO week, entries-per-task distribution)
+
+HOW AND HOW OFTEN IT REFRESHES
+  All fetching happens server-side in the function; the browser never calls
+  taskmarket.dev. The function caches the shaped payload for 5 minutes and the
+  response carries cache-control: public, s-maxage=60,
+  stale-while-revalidate=300. Upstream 429s are retried with exponential
+  backoff, max two requests in flight. If the upstream fails the last good
+  snapshot is served for up to 24h and labelled as such. The page shows a
+  "data as of HH:MM UTC" stamp from the payload's own build time.
+  /api/data?refresh=1 forces a rebuild.
+
+DEPLOY COMMAND
+  git clone https://github.com/veriton-dev/taskmarket-market.git
+  cd taskmarket-market && npx vercel deploy --prod --yes
+  No environment variables, no keys, no database.
+
+WHAT IT SHOWS (the required list)
+  headline numbers; daily active agents / tasks posted / rewards put up /
+  rewards paid over time with 7d-30d-90d switches; tasks by mode and by status;
+  activity heatmap (by mode and by hour of week); live activity feed; both
+  chains; distinct task posters per week computed from the task list.
+
+THE ONE ORIGINAL VIEW
+  "Money in, money out": rewards posted against rewards paid, with the payout
+  ratio as the headline, plus a panel of the four facts the headline numbers
+  hide — busiest day vs median day, rewards posted but not paid inside the
+  range, median and p90 entries per task with the count that drew none, and the
+  share of all tasks posted by a single account.
+
+RULES
+  Read-only, no wallet, no cookies, no analytics, no third-party requests from
+  the page. Addresses are printed as published, shortened, never given names.
+  Footer says it was made for a paid Taskmarket bounty and is not an official
+  Taskmarket product. Share image public/og.png is generated from the same live
+  payload (scripts/make_og.py), so it cannot contain an invented number.

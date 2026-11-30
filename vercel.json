@@ -1,0 +1,5 @@
+{
+  "version": 2,
+  "cleanUrls": true,
+  "functions": { "api/data.js": { "maxDuration": 60, "memory": 1024 } }
+}
