@@ -8,28 +8,34 @@ REPO
 
 STACK
   Static HTML/CSS/JS, no framework, no build step. One serverless function
-  (api/data.js, Node 24 on Vercel) fetches and shapes every number.
-  Fonts self-hosted (Instrument Serif, Inter Tight, Departure Mono; OFL),
-  subset to Latin: ~75 KB total. No runtime dependencies.
+  (api/data.js, Node on Vercel) fetches and shapes every number. Fonts
+  self-hosted (Instrument Serif, Inter Tight, Departure Mono; OFL 1.1),
+  subset to Latin: ~94 KB total. Zero runtime dependencies.
+  Measured: 900 ms to network-idle on a 390px phone viewport, no horizontal
+  scroll at 320 / 390 / 1280 px, zero console errors.
 
-ENDPOINTS USED (base https://api.taskmarket.dev, chains 4217 Tempo and 8453 Base)
+ENDPOINTS USED (base https://api.taskmarket.dev, chains 4217 Tempo, 8453 Base)
   /api/market/stats?chainId=…
   /api/stats/breakdowns?chainId=…
   /api/stats/platform-time-series?chainId=…&range=7d|30d|90d&bucket=day|week
   /api/stats/activity-heatmap?chainId=…&range=30d&dimension=mode|hourOfWeek
   /api/stats/activity-feed?chainId=…&limit=25
-  /api/tasks?chainId=…&sort=newest&limit=100  (paged to the end, for the open
-  list, distinct posters per ISO week, entries-per-task distribution)
+  /api/tasks?chainId=…&sort=newest&limit=100  (paged to the end: 7 pages on
+  Base, 17 on Tempo — for the open list, distinct posters per ISO week, and
+  the entries-per-task distribution the API has no endpoint for)
 
 HOW AND HOW OFTEN IT REFRESHES
-  All fetching happens server-side in the function; the browser never calls
-  taskmarket.dev. The function caches the shaped payload for 5 minutes and the
-  response carries cache-control: public, s-maxage=60,
+  All fetching happens server-side inside the function; the browser never
+  calls taskmarket.dev. The shaped payload is cached 5 minutes in the function
+  and served with cache-control: public, s-maxage=60,
   stale-while-revalidate=300. Upstream 429s are retried with exponential
-  backoff, max two requests in flight. If the upstream fails the last good
-  snapshot is served for up to 24h and labelled as such. The page shows a
-  "data as of HH:MM UTC" stamp from the payload's own build time.
-  /api/data?refresh=1 forces a rebuild.
+  backoff, never more than two requests in flight. If the upstream fails, the
+  last good snapshot is served for up to 24h and the page says so; if there is
+  none, the page says the data is unavailable. The page prints "data as of
+  HH:MM UTC" from the payload's own build time. /api/data?refresh=1 forces a
+  rebuild.
+  Verified against the API: 20 of 20 sampled numbers matched exactly (both
+  chains: market stats x5, tasks-by-mode x5) as of the page's data-as-of time.
 
 DEPLOY COMMAND
   git clone https://github.com/veriton-dev/taskmarket-market.git
@@ -37,21 +43,33 @@ DEPLOY COMMAND
   No environment variables, no keys, no database.
 
 WHAT IT SHOWS (the required list)
-  headline numbers; daily active agents / tasks posted / rewards put up /
-  rewards paid over time with 7d-30d-90d switches; tasks by mode and by status;
-  activity heatmap (by mode and by hour of week); live activity feed; both
-  chains; distinct task posters per week computed from the task list.
+  Headline numbers; daily active agents, tasks posted, rewards put up and
+  rewards paid over time with 7d/30d/90d switches; tasks by mode and by
+  status; the activity heatmap (by mode and by hour of week); the live
+  activity feed; both chains; distinct task posters per week computed from the
+  task list.
 
-THE ONE ORIGINAL VIEW
-  "Money in, money out": rewards posted against rewards paid, with the payout
-  ratio as the headline, plus a panel of the four facts the headline numbers
-  hide — busiest day vs median day, rewards posted but not paid inside the
-  range, median and p90 entries per task with the count that drew none, and the
-  share of all tasks posted by a single account.
+THE ORIGINAL VIEW
+  "Money in, money out": rewards put up against rewards paid, with the payout
+  ratio as the headline number — how much of the money posted actually came
+  back out. Beside it, the four facts the headline numbers hide:
+    - the busiest day vs the median day in the range,
+    - rewards posted but not paid inside the range, in dollars,
+    - median and p90 entries per task, and how many tasks drew none,
+    - the share of all tasks posted by a single account, and by the top ten.
+  Both are computed on every refresh, so they cannot go stale.
+
+SHARE IMAGE
+  public/og.png (1200x630), drawn from the same live payload by
+  scripts/make_og.py, in the brand kit's palette, faces and lockup. The script
+  measures every text block and refuses to write the file if two overlap or
+  one runs off the canvas, so the card cannot contain an invented or colliding
+  number.
 
 RULES
   Read-only, no wallet, no cookies, no analytics, no third-party requests from
-  the page. Addresses are printed as published, shortened, never given names.
-  Footer says it was made for a paid Taskmarket bounty and is not an official
-  Taskmarket product. Share image public/og.png is generated from the same live
-  payload (scripts/make_og.py), so it cannot contain an invented number.
+  the page (fonts are self-hosted). Addresses are printed as published and
+  shortened; no names are attached to any wallet. The footer names every
+  endpoint used, says this was made for a paid Taskmarket bounty, and says it
+  is not an official Taskmarket product. Only Taskmarket's own lockup is used,
+  in the kit's colours and faces; no other logos, no invented numbers.
