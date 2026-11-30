@@ -42,8 +42,9 @@ function renderHeader() {
   if (!c) return;
   const at = new Date(S.data.fetchedAt);
   const stale = S.data.cache && S.data.cache.stale;
-  const mins = Math.max(0, Math.round((Date.now() - at.getTime()) / 60000));
-  $('#asof').textContent = `data as of ${at.toISOString().slice(11, 16)} UTC · ${mins === 0 ? 'just now' : mins + 'm ago'}${stale ? ' · upstream retrying' : ''}`;
+  const age = Math.max(0, Math.round((Date.now() - at.getTime()) / 1000));
+  const ago = age < 60 ? `${age}s ago` : `${Math.round(age / 60)}m ago`;
+  $('#asof').textContent = `data as of ${at.toISOString().slice(11, 16)}:${at.toISOString().slice(17, 19)} UTC · ${ago}${stale ? ' · upstream retrying' : ''}`;
 }
 
 function renderStats() {

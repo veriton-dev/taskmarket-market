@@ -1,5 +1,6 @@
 {
   "version": 2,
   "cleanUrls": true,
-  "functions": { "api/data.js": { "maxDuration": 60, "memory": 1024 } }
+  "functions": { "api/data.js": { "maxDuration": 60, "memory": 1024 } },
+  "crons": [{ "path": "/api/data?refresh=1", "schedule": "0 * * * *" }]
 }

@@ -3,7 +3,7 @@
 // api.taskmarket.dev refuses cross-origin browser requests.
 const API = 'https://api.taskmarket.dev/api';
 const CHAINS = [4217, 8453];
-const CACHE_MS = 5 * 60 * 1000;      // cached for at least 60s; refreshed at least hourly
+const CACHE_MS = 60 * 1000;            // cached at least 60s, so a visitor never sees a number older than a minute
 const STALE_MS = 24 * 60 * 60 * 1000; // keep serving last good data if the API is down
 
 let cache = { at: 0, payload: null };
