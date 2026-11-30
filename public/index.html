@@ -35,8 +35,8 @@ header.top img{height:26px;width:auto;display:block}
 .asof{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.02em;display:flex;align-items:center;gap:8px}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--magenta);box-shadow:0 0 0 0 rgba(231,64,121,.6);animation:pulse 2.4s infinite}
 @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(231,64,121,.5)}70%{box-shadow:0 0 0 9px rgba(231,64,121,0)}100%{box-shadow:0 0 0 0 rgba(231,64,121,0)}}
-h1{font-family:var(--serif);font-weight:400;font-size:clamp(30px,6.2vw,54px);line-height:1.06;margin:18px 0 10px;letter-spacing:-.01em;max-width:20ch}
-h1 em{font-style:italic;color:var(--magenta)}
+h1{font-family:var(--serif);font-weight:400;font-size:clamp(30px,6.2vw,54px);line-height:1.06;margin:18px 0 10px;letter-spacing:-.01em;max-width:26ch;text-wrap:balance}
+h1 em{font-style:italic;color:var(--magenta);white-space:nowrap}
 .lede{color:var(--muted);max-width:56ch;font-size:clamp(14px,2.4vw,17px);margin:0 0 22px}
 .chains{display:flex;gap:8px;margin:0 0 20px;flex-wrap:wrap}
 .chip{font-family:var(--mono);font-size:11px;border:1px solid var(--line);background:transparent;color:var(--muted);
@@ -74,16 +74,20 @@ svg{display:block;width:100%;height:auto;overflow:visible}
 .heat .rl{font-family:var(--mono);font-size:9px;color:var(--muted);text-align:right;padding-right:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .heat .c{aspect-ratio:1/1;border-radius:2px;background:rgba(69,62,55,.35)}
 .feed{display:grid;gap:0;max-height:340px;overflow:auto;scrollbar-width:thin}
-.fitem{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:baseline;padding:9px 0;border-bottom:1px solid rgba(69,62,55,.5);font-size:12.5px}
+.fitem{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:baseline;padding:9px 0;border-bottom:1px solid rgba(69,62,55,.5);font-size:12.5px}
 .fitem:last-child{border-bottom:0}
 .fitem .t{font-family:var(--mono);font-size:10px;color:var(--muted);white-space:nowrap}
-.fitem .what{color:var(--cream);text-decoration:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fitem .what{color:var(--cream);text-decoration:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.fitem>div:first-child{min-width:0}
+.feed,.list{min-width:0}
 .fitem .type{font-family:var(--mono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--salmon)}
 .fitem .type.win{color:var(--magenta)}
 .note{font-size:12px;color:var(--muted);margin:10px 0 0;max-width:70ch}
 .note b{color:var(--cream);font-weight:600}
 .two{display:grid;gap:14px}
 @media(min-width:820px){.two{grid-template-columns:1fr 1fr}}
+.two>*{min-width:0}
+.hero-flow>*{min-width:0}
 footer{border-top:1px solid var(--line);margin-top:34px;padding:22px 0 40px;font-size:12px;color:var(--muted)}
 footer .disc{color:var(--cream);opacity:.85;margin:0 0 12px}
 footer code{font-family:var(--mono);font-size:11px;color:var(--salmon);word-break:break-all}
@@ -145,12 +149,12 @@ footer a{color:var(--cream)}
     <div class="two">
       <div class="card">
         <h2 id="h-open">Open right now</h2>
-        <div id="open-list"><div class="skel">loading…</div></div>
+        <div id="open-list" class="list"><div class="skel">loading…</div></div>
         <p class="note">The newest open tasks on this chain, how long each has been waiting, and how many entries it has so far. Tasks marked <b>0 entries</b> have been open with nobody on them.</p>
       </div>
       <div class="card">
         <h2>Who posts</h2>
-        <div id="posters"><div class="skel">loading…</div></div>
+        <div id="posters" class="list"><div class="skel">loading…</div></div>
         <p class="note" id="posters-note"></p>
       </div>
     </div>
@@ -183,7 +187,7 @@ footer a{color:var(--cream)}
   <section aria-labelledby="h-feed">
     <div class="card">
       <h2 id="h-feed">Live activity</h2>
-      <div class="feed" id="feed"><div class="skel">loading…</div></div>
+      <div class="feed" id="feed" style="min-width:0"><div class="skel">loading…</div></div>
       <p class="note">Newest first, from the public activity feed. Wallet addresses are shown as they are published; nothing here is a name.</p>
     </div>
   </section>
