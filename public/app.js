@@ -165,7 +165,14 @@ function renderInsights() {
 
   const p = c.derived.posters;
   if (p && p.distinctPosters) {
-    add(`<b>${pct(p.top1Share)}</b> of the ${num(p.taskCount)} tasks posted in the last ${p.windowDays} days came from one account. The top ten posted ${pct(p.top10Share)}, across ${num(p.distinctPosters)} posters.${p.partial ? ' <i>(recent pages only — the API throttled us)</i>' : ''}`);
+    const n = num(p.taskCount);
+    const d = num(p.distinctPosters);
+    const one = `<b>${pct(p.top1Share)}</b> of the ${n} tasks posted in the last ${p.windowDays} days came from one account`;
+    if (p.distinctPosters >= 25) {
+      add(`${one}, and the top ten from ${pct(p.top10Share)} of them.`);
+    } else {
+      add(`${one} — with only ${d} accounts posting at all in that window.`);
+    }
   }
 }
 
@@ -267,7 +274,7 @@ function renderPosters() {
     bars.append(row);
   }
   host.append(bars);
-  $('#posters-note').innerHTML = `Distinct task posters per week, computed from the task list itself: the ${num(p.taskCount)} tasks posted in the last ${p.windowDays} days, ${num(p.distinctPosters)} of them posters.${p.partial ? ' The API throttled deeper pages, so this covers the newest pages only.' : ''}`;
+  $('#posters-note').innerHTML = `Distinct task posters per week, computed from the task list itself: the ${num(p.taskCount)} tasks posted in the last ${p.windowDays} days, by ${num(p.distinctPosters)} accounts.${p.partial ? ' The API throttled deeper pages, so this covers the newest pages only.' : ''}`;
 }
 
 function renderFeed() {
